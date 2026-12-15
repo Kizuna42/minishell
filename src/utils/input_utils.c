@@ -12,24 +12,12 @@
 
 #include "../../includes/minishell.h"
 
-static char	*read_interactive_input(void)
-{
-	char	*input;
-
-	input = readline(PROMPT);
-	if (!input)
-		return (NULL);
-	if (*input)
-		add_history(input);
-	return (input);
-}
-
 char	*read_input_line(void)
 {
 	char	*input;
 
 	if (isatty(STDIN_FILENO))
-		return (read_interactive_input());
+		return (readline(PROMPT));
 	input = get_next_line(STDIN_FILENO);
 	if (input && input[ft_strlen(input) - 1] == '\n')
 		input[ft_strlen(input) - 1] = '\0';

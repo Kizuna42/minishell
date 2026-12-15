@@ -87,6 +87,8 @@ char	*find_command_path(char *command, t_minishell *shell)
 	char		*result;
 	int			i;
 
+	if (!*command)
+		return (NULL);
 	if (ft_strchr(command, '/'))
 		return (check_path_with_slash(command));
 	path_env = get_env_value("PATH", shell);

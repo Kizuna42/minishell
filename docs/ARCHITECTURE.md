@@ -7,8 +7,9 @@
 flowchart LR
     A["入力行<br/>(readline)"] --> B[Lexer]
     B -->|トークン列| C[Parser]
-    C -->|AST| D[Expander]
-    D -->|展開済みAST| E[Executor]
+    C -->|AST| E[Executor]
+    E -->|実行する単語| D[Expander]
+    D -->|引数とファイル名| E
     E -->|終了ステータス $?| A
 ```
 
@@ -103,7 +104,7 @@ typedef struct s_minishell {    // シェル全体の状態
 list      := and_or ((';' | '&') and_or)* ';'?   # 末尾の '&' は ')' の直前のみ許可
 and_or    := pipeline (('&&' | '||') pipeline)*
 pipeline  := command ('|' command)*
-command   := (WORD | redirect)*
+command   := (WORD | redirect)+ | '(' list ')' redirect*
 redirect  := ('<' | '>' | '>>' | '<<') WORD
 ```
 
@@ -113,12 +114,13 @@ bash と同様に `false && echo no || echo yes` は `yes` を出力する。各
 | 文法規則 | 実装関数 | ファイル |
 | --- | --- | --- |
 | `list` / `and_or` | `parse_logical_ops()` | `parser/parser_logical.c` |
-| `pipeline`  | `parse_pipeline()`     | `parser/parser.c` |
+| `pipeline`  | `parse_pipeline()`     | `parser/parser_utils.c` |
 | `command`   | `parse_command()`      | `parser/parser_command.c` |
-| `redirect`  | `parse_redirections()` | `parser/parser_redirect.c` |
+| `redirect`  | `create_redirect_node()` | `parser/parser_redirect.c` |
 | 構文検証     | `validate_syntax()`    | `parser/parser_syntax.c` |
 
-構文検証は実行前に独立して走り、`|` の連続・行末の演算子・閉じない括弧・
+閉じていない引用符は字句解析で検出し、行全体の実行を取りやめて終了コード 2 を返す。
+その後の構文検証では、`|` の連続・行末の演算子・閉じない括弧・
 リダイレクト先欠落などを検出して、副作用を出さずに早期エラーする。
 
 ### AST 例: `ls -la | grep .c > out.txt`
@@ -157,31 +159,36 @@ flowchart TD
   他の段と同様に fork された子プロセスで実行する。
 - **パイプライン**: `pipe(2)` で接続し、各辺を `fork` して `dup2(2)` で
   stdin/stdout を張り替える。親は両 FD を閉じてから両子を待つ。
-- **リダイレクト**: 実行前に `stdin_backup`/`stdout_backup` へ退避し、`open`+`dup2`
-  で張り替え、コマンド後に `restore_std_fds()` で必ず復元する。
+- **リダイレクト**は、パイプを接続した後の標準入出力を `dup` で退避してから適用する。
+  `echo ok > a > b` の構文木では `> b` が外側にある。`collect_redirections()` で
+  ノード数に合わせた配列を作り、末尾からたどると入力順に `a`、`b` を開ける。
+  ファイル名はその都度展開するため、同じ行で先に作ったファイルもグロブの対象になる。
+  `cat < missing > b` のように最初の操作が失敗すれば、`b` に触れずに止める。
+  成否にかかわらず `restore_fds()` で元の入出力を復元する。
 
 ### Heredoc の方針
 
 `<<` は `pipe(2)` に本文を書き込み、その読み出し端を stdin に差し替える。
 本文は **制御端末(tty) から逐次読み取る**実装で、対話 bash と同じ体感になる
 （区切り行が来るまで読み続け、未クォートの区切りなら本文中の `$VAR` を展開する）。
-複数 heredoc（`cat << a << b`）は順に処理し、最後の区切りの内容のみを
-コマンドの stdin に渡す — これは bash の挙動に合わせたもの。
+複数の本文は登場順に読み、最後の heredoc の読み出し端を保持する。
+その端を stdin に割り当てるのは、リダイレクトを入力順に処理して該当の `<<` に到達したとき。
+`cat < file << END` は本文を、`cat << END < file` はファイルを読み取る。
 
 ---
 
 ## 5. 変数展開とクォート
 
-字句解析の後、各 WORD は展開パイプラインを通る。
+実行するコマンドを選んでから、引数とリダイレクト先の単語を展開する。
 
 ```text
-$VAR / $? / $$ の展開  →  ~ のチルダ展開  →  クォート除去  →  (未クォート時) グロブ
+~ のチルダ展開  →  $VAR / $? / $$ の展開  →  グロブ  →  空の単語とクォート記号の除去
 ```
 
 - シングルクォート内はリテラル（展開なし）。
-- ダブルクォート内は `$` 展開とバックスラッシュ処理あり、グロブなし。
-- `expand_*.c` 群が、ANSI-C 風 `$'...'`・バックスラッシュ・空変数の畳み込みなど
-  細部のケースを個別ファイルに分割して処理する（42 Norm の関数行数制約への対応も兼ねる）。
+- ダブルクォート内では変数を展開し、グロブを抑制する。
+- `""` は空文字の引数を 1 個残す。未定義の変数を引用符なしで単独展開した場合、引数を残さない。
+- `$?` と `$$` の数値文字列は展開時に確保する。次の走査位置を計算してから解放する。
 
 ---
 
@@ -191,10 +198,10 @@ $VAR / $? / $$ の展開  →  ~ のチルダ展開  →  クォート除去  �
 extern volatile sig_atomic_t  g_signal_status;   // 唯一許可されるグローバル
 ```
 
-- 対話時の `Ctrl+C` (SIGINT) は、ハンドラ内で最小限の処理だけ行い
-  （`g_signal_status` 更新と readline の行リセット）、async-signal-safe に保つ。
+- 対話時の `Ctrl+C` (SIGINT) は `g_signal_status` を更新し、Readline の行をリセットする。
+  ハンドラ内で Readline の関数を呼んでいるため、非同期シグナル安全性には課題が残る。
 - `Ctrl+\` (SIGQUIT) は対話時は無視。
-- 子プロセス実行中は `setup_child_signal_handlers()` で既定動作に戻し、
+- 子プロセス実行中は `setup_default_signal_handlers()` で既定動作に戻し、
   シグナルがそのまま子に届くようにする。
 - 割り込まれた行の `$?` は 130 になる（bash 互換）。
 
@@ -205,7 +212,7 @@ extern volatile sig_atomic_t  g_signal_status;   // 唯一許可されるグロ�
 
 ## 7. メモリ所有権
 
-各段が生成したオブジェクトは、対応する解放関数で必ず回収する。
+主なオブジェクトと解放関数の対応を示す。
 
 | 生成物 | 解放関数 |
 | --- | --- |
@@ -214,9 +221,8 @@ extern volatile sig_atomic_t  g_signal_status;   // 唯一許可されるグロ�
 | 環境変数リスト/配列 | `free_env()` / `free_args()` |
 | シェル全体 | `cleanup_minishell()` |
 
-1 行処理の各回でトークンと AST を生成・破棄し、リークを残さない
-（`valgrind --leak-check=full` で確認）。FD もリダイレクト毎に
-退避・復元してリークさせない。
+1 行処理するごとにトークンと AST を生成・破棄する。リダイレクトの配列は
+AST のノードを参照する。配列自体はコマンドを呼び出す前に解放する。
 
 ---
 
@@ -224,7 +230,8 @@ extern volatile sig_atomic_t  g_signal_status;   // 唯一許可されるグロ�
 
 - `heredoc` は制御端末から本文を読むため、スクリプトを丸ごと標準入力から
   パイプした場合（`printf '... << EOF ...' | minishell`）は本文を取り込めない。
-  対話実行・テスト実行では期待どおり動作する。
+  また本文を書き終えてから読み始めるので、パイプの容量を超える長文は停止するおそれがある。
+- 複数行にまたがる引用符、完全な単語分割、バックスラッシュの全規則には未対応。
 - ジョブ制御（`fg`/`bg`/`&` の完全なジョブ管理）は未対応。
 - `&` はバックグラウンド実行せず、`a & b` は前景で順次実行する。入力末尾の `&`（例: `sleep 1 &`）は
   構文エラーとして拒否する（バックグラウンド実行は課題の必須要件外）。
@@ -236,4 +243,6 @@ extern volatile sig_atomic_t  g_signal_status;   // 唯一許可されるグロ�
 ## 参照
 
 - ビルド/使い方: [../README.md](../README.md)
-- 動作テスト: リポジトリ直下 `make test`（`test.sh`）
+- 動作テストは `make test`、疑似端末での確認は `make test-pty` で実行できる。
+- [POSIX Shell Command Language §2.7](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html#tag_19_07)
+- [GNU Bash Manual · Pipelines](https://www.gnu.org/software/bash/manual/html_node/Pipelines.html)

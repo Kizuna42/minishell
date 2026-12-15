@@ -12,87 +12,78 @@
 
 #include "../../includes/minishell.h"
 
-static int	execute_single_redirect(t_ast_node *redirect, t_minishell *shell)
+static int	execute_single_redirect(t_ast_node *node, t_minishell *shell)
 {
-	char	*expanded_filename;
+	char	*args[2];
+	char	**files;
 	int		result;
 
-	result = 0;
-	if (redirect->type == NODE_REDIRECT_HEREDOC)
-		expanded_filename = ft_strdup(redirect->filename);
-	else
-		expanded_filename = expand_variables(redirect->filename, shell);
-	if (!expanded_filename)
+	args[0] = node->filename;
+	args[1] = NULL;
+	files = expand_args(args, shell);
+	if (!files)
 		return (1);
-	if (redirect->type == NODE_REDIRECT_IN)
-		result = handle_input_redirect(expanded_filename);
-	else if (redirect->type == NODE_REDIRECT_OUT)
-		result = handle_output_redirect(expanded_filename, 0);
-	else if (redirect->type == NODE_REDIRECT_APPEND)
-		result = handle_output_redirect(expanded_filename, 1);
-	else if (redirect->type == NODE_REDIRECT_HEREDOC)
-		result = handle_heredoc(expanded_filename, shell);
-	free(expanded_filename);
+	if (!files[0] || files[1])
+	{
+		print_error(node->filename, "ambiguous redirect");
+		result = 1;
+	}
+	else if (node->type == NODE_REDIRECT_IN)
+		result = handle_input_redirect(files[0]);
+	else
+		result = handle_output_redirect(files[0],
+				node->type == NODE_REDIRECT_APPEND);
+	free_args(files);
 	return (result);
 }
 
-static int	check_for_heredocs(t_ast_node **redirects, int count)
-{
-	int	i;
-
-	i = 0;
-	while (i < count)
-	{
-		if (redirects[i]->type == NODE_REDIRECT_HEREDOC)
-			return (1);
-		i++;
-	}
-	return (0);
-}
-
-static int	execute_non_heredoc_redirects(t_ast_node **redirects, int count,
-	t_minishell *shell)
-{
-	int	i;
-	int	result;
-
-	i = 0;
-	while (i < count)
-	{
-		if (redirects[i]->type != NODE_REDIRECT_HEREDOC)
-		{
-			result = execute_single_redirect(redirects[i], shell);
-			if (result != 0)
-				return (result);
-		}
-		i++;
-	}
-	return (0);
-}
-
+/*
+** The parser wraps earlier redirects in later ones. Walk from the
+** innermost node out so the first failed open stops all later opens.
+*/
 int	execute_redirect_list(t_ast_node **redirects, int count, t_minishell *shell)
 {
 	int	result;
+	int	heredoc_fd;
+	int	last;
 
-	if (check_for_heredocs(redirects, count))
+	heredoc_fd = -1;
+	last = find_last_heredoc_index(redirects, count);
+	result = prepare_heredocs(redirects, count, shell, &heredoc_fd);
+	while (result == 0 && count > 0)
 	{
-		result = handle_multiple_heredocs(redirects, count, shell);
-		if (result != 0)
-			return (result);
+		count--;
+		if (count == last)
+			result = (dup2(heredoc_fd, STDIN_FILENO) < 0);
+		else if (redirects[count]->type != NODE_REDIRECT_HEREDOC)
+			result = execute_single_redirect(redirects[count], shell);
 	}
-	return (execute_non_heredoc_redirects(redirects, count, shell));
+	if (heredoc_fd >= 0)
+		close(heredoc_fd);
+	return (result);
 }
 
-t_ast_node	*collect_redirections(t_ast_node *node, t_ast_node **redirects,
-	int *count)
+t_ast_node	**collect_redirections(t_ast_node **node, int *count)
 {
-	t_ast_node	*cmd_node;
+	t_ast_node	**redirects;
+	t_ast_node	*current;
+	int			i;
 
-	cmd_node = node;
-	while (is_redirect_node(cmd_node))
+	current = *node;
+	*count = 0;
+	while (is_redirect_node(current))
 	{
-		redirects[(*count)++] = cmd_node;
-		cmd_node = cmd_node->left;
+		(*count)++;
+		current = current->left;
 	}
-	return (cmd_node);
+	redirects = malloc(sizeof(*redirects) * *count);
+	if (!redirects)
+		return (NULL);
+	i = 0;
+	while (i < *count)
+	{
+		redirects[i++] = *node;
+		*node = (*node)->left;
+	}
+	return (redirects);
 }

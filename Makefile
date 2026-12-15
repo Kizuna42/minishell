@@ -158,4 +158,7 @@ test: all
 	@echo "$(GREEN)Running test suite...$(RESET)"
 	@MINISHELL=./$(NAME) bash test.sh
 
-.PHONY: all clean fclean re bonus test
+test-pty: all
+	@MINISHELL=./$(NAME) python3 tests/interactive.py
+
+.PHONY: all clean fclean re bonus test test-pty

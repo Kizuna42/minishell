@@ -30,7 +30,8 @@ int	check_pipe_syntax(t_token *token)
 		print_syntax_error("|");
 		return (0);
 	}
-	if (token->next->type == TOKEN_PIPE || token->next->type == TOKEN_AND
+	if (token->next->type == TOKEN_RPAREN
+		|| token->next->type == TOKEN_PIPE || token->next->type == TOKEN_AND
 		|| token->next->type == TOKEN_OR
 		|| token->next->type == TOKEN_SEMICOLON
 		|| token->next->type == TOKEN_BACKGROUND)
@@ -48,7 +49,8 @@ int	check_logical_syntax(t_token *token)
 		print_syntax_error(token->value);
 		return (0);
 	}
-	if (token->next->type == TOKEN_PIPE || token->next->type == TOKEN_AND
+	if ((token->next->type == TOKEN_RPAREN && token->type != TOKEN_BACKGROUND)
+		|| token->next->type == TOKEN_PIPE || token->next->type == TOKEN_AND
 		|| token->next->type == TOKEN_OR
 		|| token->next->type == TOKEN_BACKGROUND
 		|| token->next->type == TOKEN_SEMICOLON)
