@@ -54,5 +54,6 @@ char	*extract_quoted_string_split(char *str, int *i)
 		result = ft_substr(str, start, len);
 		return (add_quote_markers(result, quote_char));
 	}
+	*i = UNCLOSED_QUOTE;
 	return (NULL);
 }

@@ -32,6 +32,7 @@
 # define PROMPT "minishell$ "
 # define MAX_PATH 4096
 # define BUFFER_SIZE 1024
+# define UNCLOSED_QUOTE -1
 # define QUOTE_NONE 0
 # define QUOTE_SINGLE 1
 # define QUOTE_DOUBLE 2
@@ -97,7 +98,7 @@ typedef struct s_minishell
 	int			stdout_backup;
 }	t_minishell;
 
-t_token			*tokenize(char *input);
+int				tokenize(char *input, t_token **tokens);
 t_token			*create_token(t_token_type type, char *value);
 t_token			*create_token_with_quote(t_token_type type, char *value,
 					int quote_type);
@@ -107,8 +108,7 @@ int				is_operator(char c);
 int				is_quote(char c);
 char			*extract_quoted_string(char *str, int *i);
 t_token_type	get_operator_type(char *str, int *advance);
-void			process_token(char *input, int *i,
-					t_token **tokens, int advance);
+int				process_token(char *input, int *i, t_token **tokens);
 char			*extract_word(char *str, int *i);
 t_ast_node		*parse(t_token *tokens);
 t_ast_node		*parse_logical_ops(t_token **tokens);
@@ -200,13 +200,12 @@ int				handle_heredoc(char *delimiter, t_minishell *shell);
 int				execute_redirect_list(t_ast_node **redirects, int count,
 					t_minishell *shell);
 int				is_redirect_node(t_ast_node *node);
-t_ast_node		*collect_redirections(t_ast_node *node, t_ast_node **redirects,
-					int *count);
+t_ast_node		**collect_redirections(t_ast_node **node, int *count);
 int				read_heredoc_lines(int pipefd[2], char *delimiter,
 					t_minishell *shell);
 char			*read_heredoc_input(void);
-int				handle_multiple_heredocs(t_ast_node **redirects, int count,
-					t_minishell *shell);
+int				prepare_heredocs(t_ast_node **redirects, int count,
+					t_minishell *shell, int *final_fd);
 int				process_single_heredoc(char *delimiter, t_minishell *shell,
 					int *final_fd);
 int				read_and_discard_heredoc(char *delimiter, t_minishell *shell);

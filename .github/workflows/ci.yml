@@ -6,11 +6,21 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Install readline
         run: sudo apt-get update && sudo apt-get install -y libreadline-dev
@@ -27,4 +37,6 @@ jobs:
         run: make bonus
 
       - name: Run test suite
-        run: make test
+        run: |
+          make test
+          make test-pty

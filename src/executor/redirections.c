@@ -74,17 +74,18 @@ int	handle_heredoc(char *delimiter, t_minishell *shell)
 
 static int	execute_redirect_and_command(t_ast_node *node, t_minishell *shell)
 {
-	t_ast_node	*redirects[10];
-	t_ast_node	*cmd_node;
+	t_ast_node	**redirects;
 	int			count;
 	int			result;
 
-	count = 0;
-	cmd_node = collect_redirections(node, redirects, &count);
+	redirects = collect_redirections(&node, &count);
+	if (!redirects)
+		return (1);
 	result = execute_redirect_list(redirects, count, shell);
+	free(redirects);
 	if (result != 0)
 		return (result);
-	return (execute_ast(cmd_node, shell));
+	return (execute_ast(node, shell));
 }
 
 int	execute_redirections(t_ast_node *node, t_minishell *shell)
@@ -94,7 +95,14 @@ int	execute_redirections(t_ast_node *node, t_minishell *shell)
 	int	result;
 
 	saved_stdin = dup(STDIN_FILENO);
+	if (saved_stdin < 0)
+		return (1);
 	saved_stdout = dup(STDOUT_FILENO);
+	if (saved_stdout < 0)
+	{
+		close(saved_stdin);
+		return (1);
+	}
 	result = execute_redirect_and_command(node, shell);
 	restore_fds(saved_stdin, saved_stdout);
 	return (result);

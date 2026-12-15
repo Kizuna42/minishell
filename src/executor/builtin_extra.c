@@ -33,31 +33,33 @@ int	builtin_unset(char **args, t_minishell *shell)
 	return (exit_status);
 }
 
-static int	is_numeric_string(char *str)
+static int	parse_exit_status(char *str, int *code)
 {
-	int		i;
-	char	*endptr;
+	unsigned long	value;
+	unsigned long	limit;
+	int				negative;
 
-	if (!str || !*str)
+	while (is_whitespace(*str))
+		str++;
+	negative = (*str == '-');
+	if (negative || *str == '+')
+		str++;
+	if (!ft_isdigit(*str))
 		return (0);
-	i = 0;
-	if (str[i] == '+' || str[i] == '-')
-		i++;
-	if (!str[i])
-		return (0);
-	while (str[i])
+	value = 0;
+	limit = (unsigned long)LONG_MAX + negative;
+	while (ft_isdigit(*str))
 	{
-		if (!ft_isdigit(str[i]))
+		if (value > (limit - (*str - '0')) / 10)
 			return (0);
-		i++;
+		value = value * 10 + (*str++ - '0');
 	}
-	errno = 0;
-	strtol(str, &endptr, 10);
-	if (*endptr != '\0')
-		return (0);
-	if (errno == ERANGE)
-		return (0);
-	return (1);
+	while (is_whitespace(*str))
+		str++;
+	*code = (unsigned char)value;
+	if (negative)
+		*code = (unsigned char)(-*code);
+	return (*str == '\0');
 }
 
 static void	print_exit_error(char *arg)
@@ -69,8 +71,7 @@ static void	print_exit_error(char *arg)
 
 int	builtin_exit(char **args, t_minishell *shell)
 {
-	int		exit_code;
-	long	num;
+	int	exit_code;
 
 	if (isatty(STDIN_FILENO))
 		ft_putstr_fd("exit\n", STDERR_FILENO);
@@ -79,19 +80,17 @@ int	builtin_exit(char **args, t_minishell *shell)
 		cleanup_minishell(shell);
 		exit(shell->last_exit_status);
 	}
-	if (!is_numeric_string(args[1]))
+	if (!parse_exit_status(args[1], &exit_code))
 	{
 		print_exit_error(args[1]);
 		cleanup_minishell(shell);
-		exit(255);
+		exit(2);
 	}
 	if (args[2])
 	{
 		ft_putstr_fd("minishell: exit: too many arguments\n", STDERR_FILENO);
 		return (1);
 	}
-	num = ft_atoi(args[1]);
-	exit_code = (unsigned char)num;
 	cleanup_minishell(shell);
 	exit(exit_code);
 }

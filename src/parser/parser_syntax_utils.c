@@ -42,6 +42,9 @@ int	check_semicolon_syntax(t_token *token)
 
 int	validate_token_syntax(t_token *current)
 {
+	if (current->type == TOKEN_LPAREN && current->next
+		&& !check_first_token(current->next))
+		return (0);
 	if (current->type == TOKEN_PIPE && !check_pipe_syntax(current))
 		return (0);
 	if ((current->type == TOKEN_AND || current->type == TOKEN_OR
@@ -61,6 +64,12 @@ static t_token	*find_paren_error(t_token *token, int *depth)
 	{
 		if (token->type == TOKEN_LPAREN && token->next
 			&& token->next->type == TOKEN_RPAREN)
+			return (token->next);
+		if (token->next && token->next->type == TOKEN_LPAREN
+			&& (token->type == TOKEN_WORD || token->type == TOKEN_RPAREN))
+			return (token->next);
+		if (token->type == TOKEN_RPAREN && token->next
+			&& token->next->type == TOKEN_WORD)
 			return (token->next);
 		if (token->type == TOKEN_LPAREN)
 			(*depth)++;

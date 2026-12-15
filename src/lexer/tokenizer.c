@@ -67,12 +67,12 @@ void	free_tokens(t_token *tokens)
 	}
 }
 
-t_token	*tokenize(char *input)
+int	tokenize(char *input, t_token **tokens)
 {
-	t_token	*tokens;
-	int		i;
+	int	i;
+	int	status;
 
-	tokens = NULL;
+	*tokens = NULL;
 	i = 0;
 	while (input[i])
 	{
@@ -80,7 +80,11 @@ t_token	*tokenize(char *input)
 			i++;
 		if (!input[i])
 			break ;
-		process_token(input, &i, &tokens, 0);
+		status = process_token(input, &i, tokens);
+		if (status == 2)
+			print_syntax_error(NULL);
+		if (status)
+			return (status);
 	}
-	return (tokens);
+	return (0);
 }

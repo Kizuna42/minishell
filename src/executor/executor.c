@@ -78,7 +78,7 @@ int	execute_command(t_ast_node *node, t_minishell *shell)
 	expanded_args = expand_args(node->args, shell);
 	if (!expanded_args)
 		return (1);
-	if (!expanded_args[0] || !*expanded_args[0])
+	if (!expanded_args[0])
 	{
 		free_args(expanded_args);
 		return (0);

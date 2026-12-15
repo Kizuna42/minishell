@@ -2,14 +2,15 @@
 # ============================================================================
 # minishell behavioural test suite
 #
-# 各ケースの入力を minishell と本物の bash の両方に流し、標準出力を比較する。
+# 標準出力（末尾の改行を含む）と終了コードを Bash と比較する。
+# Bash の世代で挙動が異なる一部のケースは期待値を明示する。
 # 一致すれば PASS、違えば FAIL（差分を表示）。
 #
 #   make test            # ビルドして実行
 #   MINISHELL=./minishell_bonus bash test.sh   # 任意のバイナリを対象に
 #
 # 注: heredoc(<<) は制御端末から本文を読む実装のため、パイプ入力での自動比較
-#     には適さない。対話実行と make test の専用ケースで別途確認している
+#     には適さない。make test-pty で別途確認する
 #     （詳細は docs/ARCHITECTURE.md §8）。
 # ============================================================================
 
@@ -33,37 +34,29 @@ if [ ! -x "$MINISHELL" ]; then
     exit 1
 fi
 
-WORKDIR="$(mktemp -d)"
+WORKDIR="$(mktemp -d)" || exit 1
 trap 'cd /; rm -rf "$WORKDIR"' EXIT
 cd "$WORKDIR" || exit 1
+export HOME="$WORKDIR" LC_ALL=C
 
-# 比較対象のファイル/ディレクトリを用意
-printf 'alpha\nbeta\ngamma\n' > infile.txt
-: > one.txt; : > two.txt; : > note.log
-
-# check NAME INPUT : 標準出力を minishell と bash で比較
-check() {
-    name="$1"; input="$2"
-    ms="$(printf '%s\n' "$input" | "$MINISHELL" 2>/dev/null)"
-    bs="$(printf '%s\n' "$input" | "$REF_SHELL" 2>/dev/null)"
-    total=$((total + 1))
-    if [ "$ms" = "$bs" ]; then
-        pass=$((pass + 1))
-        printf '  %sPASS%s  %s\n' "$GREEN" "$RST" "$name"
-    else
-        fail=$((fail + 1))
-        printf '  %sFAIL%s  %s\n' "$RED" "$RST" "$name"
-        printf '        minishell: %s\n' "$(printf '%s' "$ms" | tr '\n' '|')"
-        printf '        %-9s: %s\n' "$REF_SHELL" "$(printf '%s' "$bs" | tr '\n' '|')"
-    fi
+# ケースとシェルごとに作業場所を分け、前の出力をグロブに混ぜない。
+# 終了コードを追記し、コマンド置換で末尾の改行が消えるのを防ぐ。
+run_case() {
+    mkdir "$1-$total" && cd "$1-$total" || exit 1
+    printf 'alpha\nbeta\ngamma\n' > infile.txt || exit 1
+    : > one.txt && : > two.txt && : > note.log || exit 1
+    printf '%s\n' "$input" | "$2" 2>/dev/null
+    printf 'status=%d' "$?"
 }
 
-# check_status NAME INPUT : 標準出力と終了ステータスを比較
-# （構文エラーのように、bash が以降の行を実行しないケース向け）
-check_status() {
+check() {
     name="$1"; input="$2"
-    ms="$(printf '%s\n' "$input" | "$MINISHELL" 2>/dev/null; echo "status=$?")"
-    bs="$(printf '%s\n' "$input" | "$REF_SHELL" 2>/dev/null; echo "status=$?")"
+    ms="$(run_case actual "$MINISHELL")" || exit 1
+    if [ "$#" -eq 3 ]; then
+        bs="$3"
+    else
+        bs="$(run_case expected "$REF_SHELL")" || exit 1
+    fi
     total=$((total + 1))
     if [ "$ms" = "$bs" ]; then
         pass=$((pass + 1))
@@ -93,6 +86,12 @@ check "single pipe"        'echo one two three | wc -w'
 check "multi pipe"         'echo abcde | cat | cat | wc -c'
 check "pipe with grep"     'printf "x\ny\nz\n" | grep y'
 
+check "last stage fails"    'true | false'
+check "first stage fails"   'false | true'
+check "pipeline builtin is isolated" 'export STAGE=outer
+export STAGE=inner | cat
+echo "$STAGE"'
+
 section "リダイレクト"
 check "redirect out"       'echo redirected > rd.out
 cat rd.out'
@@ -101,6 +100,33 @@ echo b >> app.out
 cat app.out'
 check "redirect in"        'cat < infile.txt'
 check "in + pipe"          'cat < infile.txt | wc -l'
+
+check "last output wins" 'echo last > first.out > last.out
+cat first.out
+echo divider
+cat last.out'
+check "last input wins" 'cat < one.txt < infile.txt'
+check "more than ten redirects" 'echo end >a >b >c >d >e >f >g >h >i >j >k >l
+cat l'
+check "failure stops later redirects" 'echo keep > safe.out
+echo wrong < missing > safe.out
+echo $?
+cat safe.out'
+check "early output is truncated" 'echo old > early.out
+echo wrong > early.out < missing
+echo $?
+cat early.out'
+check "quoted target" 'export FILE=wrong
+echo literal > '\''$FILE'\''
+cat '\''$FILE'\'''
+check "variable target with spaces" 'export FILE="two words"
+echo double > "$FILE"
+cat "two words"'
+check "globs resolved at execution" 'echo before > file.new ; echo after > *.new
+cat file.new'
+check "ambiguous redirect recovers" 'echo nope > *.txt || echo recovered'
+check "redirect overrides pipeline" 'echo file > pipe.out | cat
+cat pipe.out'
 
 section "変数展開・クォート"
 check "expand var"         'export NAME=world
@@ -114,6 +140,17 @@ check "double quote"       'export V=42
 echo "value is $V"'
 check "empty var"          'echo "[$UNSET_VAR_XYZ]"'
 
+check "quoted empty and unquoted unset" 'unset UNSET_VAR_XYZ
+printf "<%s>\n" "$UNSET_VAR_XYZ" $UNSET_VAR_XYZ end'
+check "multiple statuses" 'false
+echo "$?/$?/$?"'
+check "unterminated double quote" 'echo before ; echo "open'
+check "unterminated single quote" "echo prefix'open"
+check "empty command" '""'
+check "directory status" './'
+check "missing command status" 'nosuchcmd_xyz'
+check "non-executable status" './infile.txt'
+
 section "ビルトイン"
 check "pwd after cd"        'cd /
 pwd'
@@ -121,9 +158,27 @@ check "export+unset"       'export TMPV=set
 unset TMPV
 echo "[$TMPV]"'
 check "exit code value"    'exit 42'
-check "cd too many args"   'cd /tmp
-cd / /tmp
-pwd'
+check "exit inherits status" 'false
+exit'
+check "exit wraps" 'exit -1'
+check "exit largest signed long" 'exit 9223372036854775807'
+check "exit smallest signed long" 'exit -9223372036854775808'
+check "exit overflow" 'exit 9223372036854775808' 'status=2'
+check "exit underflow" 'exit -9223372036854775809' 'status=2'
+check "exit whitespace" 'exit " 42 "'
+check "exit only whitespace" 'exit "  "' 'status=2'
+# Bash 5.3 で余分な引数のエラーコードが変わったため、シェルが続行することを確認。
+check "exit too many arguments" 'exit 3 4
+echo survived'
+# Bash 3.2 は 255 を返す。Bash 5 に合わせる。
+check "invalid exit" 'exit not_a_number' 'status=2'
+# macOS の Bash 3.2 は余分な引数を無視するため、Bash 5 の期待値を明示する。
+check "cd too many args"   'cd /
+cd /tmp /
+echo $?
+pwd' '1
+/
+status=0'
 check "export to child"    'export MS_TEST_VAR=visible
 /usr/bin/env | grep ^MS_TEST_VAR='
 check "unset from child"   'unset HOME
@@ -140,18 +195,24 @@ check "and-or left assoc"  'false && echo no || echo yes'
 check "or-and left assoc"  'true || echo no && echo yes'
 check "mixed chain status" 'true && false || false ; echo $?'
 check "subshell list"      '(echo a ; echo b) && echo c'
-check_status "syntax: ; ;"        'echo a ; ; echo b'
-check_status "syntax: | ;"        'echo a | ; echo b'
-check_status "syntax: unclosed (" '(echo a'
-check_status "syntax: stray )"    'echo a )'
+check "syntax: ; ;"        'echo a ; ; echo b'
+check "syntax: | ;"        'echo a | ; echo b'
+check "syntax: unclosed (" '(echo a'
+check "syntax: stray )"    'echo a )'
+
+check "syntax: command before (" 'echo before ; echo hi (oops)'
+check "syntax: word after )" '(echo a) invalid'
+check "syntax: incomplete pipe" '(echo a | )'
+check "syntax: missing rhs" '(echo a && )'
+check "syntax: missing lhs" '( | echo a)'
 
 section "ワイルドカード (bonus)"
 check "glob txt"           'echo *.txt'
 check "glob log"           'echo *.log'
 
 # --- heredoc は対話/専用確認（自動比較対象外） -------------------------------
-section "heredoc (interactive-only)"
-printf '  %sSKIP%s  heredoc は制御端末から読むため自動比較対象外（README のデモ参照）\n' "$YEL" "$RST"
+section "heredoc (make test-pty)"
+printf '  %sSKIP%s  heredoc は制御端末から読むため自動比較対象外（make test-pty で確認）\n' "$YEL" "$RST"
 
 # --- サマリ -----------------------------------------------------------------
 printf '\n%s--------------------------------------%s\n' "$YEL" "$RST"

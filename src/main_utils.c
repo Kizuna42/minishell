@@ -87,16 +87,12 @@ void	process_input(char *input, t_minishell *shell)
 		return ;
 	if (isatty(STDIN_FILENO))
 		add_history(input);
-	tokens = tokenize(input);
-	if (!tokens)
-		return ;
-	syntax_error = validate_and_parse(tokens, &ast);
+	syntax_error = tokenize(input, &tokens);
+	if (!syntax_error && tokens)
+		syntax_error = validate_and_parse(tokens, &ast);
 	if (syntax_error)
-	{
 		shell->last_exit_status = syntax_error;
-		free_tokens(tokens);
-		return ;
-	}
-	execute_parsed_ast(ast, shell);
+	else if (tokens)
+		execute_parsed_ast(ast, shell);
 	free_tokens(tokens);
 }

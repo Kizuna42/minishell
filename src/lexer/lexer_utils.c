@@ -42,7 +42,8 @@ static char	*extract_continuous_word(char *input, int *i)
 	char	*part;
 
 	result = ft_strdup("");
-	while (input[*i] && !is_whitespace(input[*i]) && !is_operator(input[*i]))
+	while (result && input[*i] && !is_whitespace(input[*i])
+		&& !is_operator(input[*i]))
 	{
 		if (input[*i] == '$' && is_quote(input[*i + 1]))
 			part = handle_dollar_quote_lexer(input, i);
@@ -50,35 +51,53 @@ static char	*extract_continuous_word(char *input, int *i)
 			part = extract_quoted_string(input, i);
 		else
 			part = extract_word(input, i);
-		if (part)
+		if (!part)
 		{
-			temp = ft_strjoin(result, part);
 			free(result);
-			free(part);
-			result = temp;
+			return (NULL);
 		}
+		temp = ft_strjoin(result, part);
+		free(result);
+		free(part);
+		result = temp;
 	}
 	return (result);
 }
 
-void	process_token(char *input, int *i, t_token **tokens, int advance)
+static int	store_token(t_token **tokens, t_token_type type, char *value)
 {
-	t_token			*token;
+	t_token	*token;
+
+	token = create_token(type, value);
+	if (!token)
+	{
+		free(value);
+		return (1);
+	}
+	add_token(tokens, token);
+	return (0);
+}
+
+int	process_token(char *input, int *i, t_token **tokens)
+{
 	char			*value;
 	t_token_type	type;
+	int				advance;
 
+	type = TOKEN_WORD;
 	if (is_operator(input[*i]))
 	{
 		type = get_operator_type(input + *i, &advance);
-		token = create_token(type, ft_substr(input, *i, advance));
+		value = ft_substr(input, *i, advance);
 		*i += advance;
-		add_token(tokens, token);
-		return ;
 	}
 	else
 		value = extract_continuous_word(input, i);
-	token = create_token(TOKEN_WORD, value);
-	add_token(tokens, token);
+	if (*i == UNCLOSED_QUOTE)
+		return (2);
+	if (!value)
+		return (1);
+	return (store_token(tokens, type, value));
 }
 
 char	*extract_word(char *str, int *i)

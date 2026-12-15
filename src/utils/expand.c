@@ -77,10 +77,10 @@ void	process_variable(char **result, int *i, t_minishell *shell)
 		return ;
 	var_value = get_variable_value(var_name, shell);
 	*result = replace_var(*result, var_name, var_value, dollar_pos);
+	update_position(i, var_value, dollar_pos);
 	if (should_free_var_value(var_name) && var_value)
 		free(var_value);
 	free(var_name);
-	update_position(i, var_value, dollar_pos);
 }
 
 char	*expand_variables(char *str, t_minishell *shell)
