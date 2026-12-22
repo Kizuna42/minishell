@@ -14,25 +14,8 @@
 
 static char	*handle_dollar_quote_lexer(char *input, int *i)
 {
-	char	quote_char;
-	int		start;
-	int		end;
-
-	quote_char = input[*i + 1];
-	start = *i + 2;
-	end = start;
-	while (input[end] && input[end] != quote_char)
-		end++;
-	if (input[end] == quote_char)
-	{
-		*i = end + 1;
-		return (ft_substr(input, start, end - start));
-	}
-	else
-	{
-		(*i)++;
-		return (ft_substr(input, *i - 1, 1));
-	}
+	(*i)++;
+	return (extract_quoted_string(input, i));
 }
 
 static char	*extract_continuous_word(char *input, int *i)

@@ -17,7 +17,7 @@ char	*get_variable_value(char *var_name, t_minishell *shell)
 	if (ft_strncmp(var_name, "?", 1) == 0 && ft_strlen(var_name) == 1)
 		return (ft_itoa(shell->last_exit_status));
 	else if (ft_strncmp(var_name, "$", 1) == 0 && ft_strlen(var_name) == 1)
-		return (ft_itoa(getpid()));
+		return (ft_itoa(shell->pid));
 	else if (ft_strlen(var_name) == 0)
 		return (ft_strdup(""));
 	else

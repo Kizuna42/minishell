@@ -68,10 +68,6 @@ static void	print_export_entry(t_env *env)
 		ft_putstr_fd(env->value, STDOUT_FILENO);
 		ft_putstr_fd("\"", STDOUT_FILENO);
 	}
-	else
-	{
-		ft_putstr_fd("=\"\"", STDOUT_FILENO);
-	}
 	ft_putstr_fd("\n", STDOUT_FILENO);
 }
 

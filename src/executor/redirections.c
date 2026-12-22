@@ -103,6 +103,8 @@ int	execute_redirections(t_ast_node *node, t_minishell *shell)
 		close(saved_stdin);
 		return (1);
 	}
+	ioctl(saved_stdin, FIOCLEX);
+	ioctl(saved_stdout, FIOCLEX);
 	result = execute_redirect_and_command(node, shell);
 	restore_fds(saved_stdin, saved_stdout);
 	return (result);

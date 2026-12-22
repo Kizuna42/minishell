@@ -78,7 +78,16 @@ t_ast_node	*parse_pipeline(t_token **tokens)
 
 t_ast_node	*parse(t_token *tokens)
 {
+	t_ast_node	*ast;
+
 	if (!tokens)
 		return (NULL);
-	return (parse_logical_ops(&tokens));
+	ast = parse_logical_ops(&tokens);
+	if (ast && tokens)
+	{
+		print_syntax_error(tokens->value);
+		free_ast(ast);
+		return (NULL);
+	}
+	return (ast);
 }
