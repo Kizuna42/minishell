@@ -14,9 +14,16 @@
 
 void	init_minishell(t_minishell *shell, char **envp)
 {
+	char	*cwd;
+
 	shell->env_list = init_env(envp);
+	cwd = getcwd(NULL, 0);
+	if (cwd && !get_env_value("PWD", shell))
+		set_env_value("PWD", cwd, shell);
+	free(cwd);
 	shell->envp = env_to_array(shell);
 	shell->last_exit_status = 0;
+	shell->pid = getpid();
 	shell->stdin_backup = dup(STDIN_FILENO);
 	if (shell->stdin_backup == -1)
 		shell->stdin_backup = -1;
@@ -53,15 +60,8 @@ int	handle_input_loop(t_minishell *shell)
 
 static void	execute_parsed_ast(t_ast_node *ast, t_minishell *shell)
 {
-	if (ast)
-	{
-		shell->last_exit_status = execute_ast(ast, shell);
-		free_ast(ast);
-	}
-	else
-	{
-		shell->last_exit_status = 1;
-	}
+	shell->last_exit_status = execute_ast(ast, shell);
+	free_ast(ast);
 }
 
 static int	validate_and_parse(t_token *tokens, t_ast_node **ast)
@@ -69,6 +69,8 @@ static int	validate_and_parse(t_token *tokens, t_ast_node **ast)
 	if (!validate_syntax(tokens))
 		return (2);
 	*ast = parse(tokens);
+	if (!*ast)
+		return (2);
 	return (0);
 }
 

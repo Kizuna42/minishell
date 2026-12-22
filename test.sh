@@ -139,6 +139,13 @@ check "single quote"       'echo "$HOME stays" but '\''$HOME literal'\'
 check "double quote"       'export V=42
 echo "value is $V"'
 check "empty var"          'echo "[$UNSET_VAR_XYZ]"'
+check "pid in children" 'echo $$ > parent.pid
+(echo $$) > subshell.pid
+echo $$ | cat > pipe.pid
+cmp parent.pid subshell.pid && cmp parent.pid pipe.pid && echo same'
+check "dollar single quote" 'echo $'\''$HOME'\'' $'\''*'\'' $'\''~'\'''
+check "dollar double quote" 'export V=42
+echo $"*" $"$V"'
 
 check "quoted empty and unquoted unset" 'unset UNSET_VAR_XYZ
 printf "<%s>\n" "$UNSET_VAR_XYZ" $UNSET_VAR_XYZ end'
@@ -150,6 +157,43 @@ check "empty command" '""'
 check "directory status" './'
 check "missing command status" 'nosuchcmd_xyz'
 check "non-executable status" './infile.txt'
+check "cwd file is not a command" 'echo "echo wrong" > tool_xyz
+chmod +x tool_xyz
+tool_xyz
+echo $?'
+check "unset PATH runs cwd file" 'echo "echo ran" > tool_xyz
+chmod +x tool_xyz
+unset PATH
+tool_xyz'
+check "empty PATH runs cwd file" 'echo "echo ran" > tool_xyz
+chmod +x tool_xyz
+export PATH=
+tool_xyz'
+
+section "シバンのないスクリプト"
+check "rest of input runs once" 'echo "echo in-script" > script
+chmod +x script
+./script
+echo after'
+check "redirect covers every line" 'echo "echo one" > script
+echo "echo two" >> script
+chmod +x script
+./script > script.out
+echo divider
+cat script.out'
+
+check "script has its own pid" 'echo '\''echo $$ > script.pid'\'' > script
+echo '\''(echo $$) > nested.pid'\'' >> script
+chmod +x script
+echo $$ > shell.pid
+./script
+cmp script.pid nested.pid && echo same in script
+cmp -s shell.pid script.pid || echo differs from shell'
+
+section "ファイル記述子"
+check "no extra fds in child" "sh -c 'for fd in 3 4 5 6 7 8; do (: <&\$fd) && echo open \$fd; done; echo done'"
+check "no extra fds under redirect" "sh -c 'for fd in 3 4 5 6 7 8; do (: <&\$fd) && echo open \$fd; done; echo done' > fd.out
+cat fd.out"
 
 section "ビルトイン"
 check "pwd after cd"        'cd /
@@ -157,6 +201,15 @@ pwd'
 check "export+unset"       'export TMPV=set
 unset TMPV
 echo "[$TMPV]"'
+check "export without value" 'export BARE_XYZ
+export EMPTY_XYZ=
+export | grep _XYZ'
+# PWD の無い環境で起動した子の minishell を確かめるので、期待値を明示する。
+check "cd - without PWD" 'echo "cd /usr" > cd.in
+echo "cd -" >> cd.in
+cd /
+/usr/bin/env -u PWD "'"$MINISHELL"'" < "$OLDPWD/cd.in"' '/
+status=0'
 check "exit code value"    'exit 42'
 check "exit inherits status" 'false
 exit'
@@ -202,6 +255,14 @@ check "syntax: stray )"    'echo a )'
 
 check "syntax: command before (" 'echo before ; echo hi (oops)'
 check "syntax: word after )" '(echo a) invalid'
+check "syntax: word after ) redirect" '(echo a) > made.out b && echo next'
+# Bash は標準入力の構文エラーで終了するため、続きの行の期待値を明示する。
+check "rejected line has no effect" '(echo a) > made.out b
+echo $?
+cat made.out || echo absent' '2
+absent
+status=0'
+check "redirects after )" '(echo a) > first.out > second.out && cat second.out'
 check "syntax: incomplete pipe" '(echo a | )'
 check "syntax: missing rhs" '(echo a && )'
 check "syntax: missing lhs" '( | echo a)'

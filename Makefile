@@ -154,11 +154,22 @@ fclean: clean
 
 re: fclean all
 
-test: all
+test: all test-split
 	@echo "$(GREEN)Running test suite...$(RESET)"
 	@MINISHELL=./$(NAME) bash test.sh
+
+# Rebuild ft_split with a malloc that can be told to fail.
+test-split: $(LIBFT)
+	@mkdir -p $(OBJDIR)
+	@$(CC) $(CFLAGS) -Dmalloc=test_malloc -Dfree=test_free \
+		-c $(LIBFTDIR)/src/ft_str/ft_split.c -o $(OBJDIR)/test_split.o
+	@$(CC) $(CFLAGS) -Dmalloc=test_malloc -Dfree=test_free \
+		-c $(LIBFTDIR)/src/ft_str/ft_substr.c -o $(OBJDIR)/test_substr.o
+	@$(CC) $(CFLAGS) tests/ft_split_alloc.c $(OBJDIR)/test_split.o \
+		$(OBJDIR)/test_substr.o $(LIBFT) -o $(OBJDIR)/test_split
+	@$(OBJDIR)/test_split
 
 test-pty: all
 	@MINISHELL=./$(NAME) python3 tests/interactive.py
 
-.PHONY: all clean fclean re bonus test test-pty
+.PHONY: all clean fclean re bonus test test-split test-pty

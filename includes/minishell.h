@@ -20,6 +20,7 @@
 # include <sys/wait.h>
 # include <sys/stat.h>
 # include <sys/types.h>
+# include <sys/ioctl.h>
 # include <fcntl.h>
 # include <signal.h>
 # include <errno.h>
@@ -96,6 +97,7 @@ typedef struct s_minishell
 	int			last_exit_status;
 	int			stdin_backup;
 	int			stdout_backup;
+	pid_t		pid;
 }	t_minishell;
 
 int				tokenize(char *input, t_token **tokens);

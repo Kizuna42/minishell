@@ -86,6 +86,7 @@ typedef struct s_minishell {    // シェル全体の状態
     int     last_exit_status;   // $? の値
     int     stdin_backup;       // リダイレクト復元用
     int     stdout_backup;
+    pid_t   pid;                // $$ の値（サブシェルとパイプでも起動時の PID。シバンのないスクリプトでは、それを実行する子の PID）
 } t_minishell;
 ```
 

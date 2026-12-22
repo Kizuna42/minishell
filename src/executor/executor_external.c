@@ -45,9 +45,13 @@ static void	execute_child_process(char *path, char **args, char **envp,
 	t_minishell *shell)
 {
 	setup_default_signal_handlers();
+	cleanup_child_fds(shell);
 	execve(path, args, envp);
 	if (errno == ENOEXEC)
+	{
+		shell->pid = getpid();
 		exit(execute_script_file(path, shell));
+	}
 	perror_exit("execve");
 }
 

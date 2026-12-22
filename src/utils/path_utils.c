@@ -36,22 +36,12 @@ int	check_file_access(char *command)
 {
 	struct stat	st;
 
-	if (access(command, F_OK) != 0)
+	if (!ft_strchr(command, '/') || access(command, F_OK) != 0)
 		return (127);
 	if (stat(command, &st) == 0 && S_ISDIR(st.st_mode))
-	{
-		if (ft_strchr(command, '/'))
-			return (handle_directory_error(command));
-		else
-			return (127);
-	}
+		return (handle_directory_error(command));
 	if (access(command, X_OK) != 0)
-	{
-		if (ft_strchr(command, '/'))
-			return (handle_permission_error(command));
-		else
-			return (127);
-	}
+		return (handle_permission_error(command));
 	return (0);
 }
 
@@ -93,7 +83,7 @@ char	*find_command_path(char *command, t_minishell *shell)
 		return (check_path_with_slash(command));
 	path_env = get_env_value("PATH", shell);
 	if (!path_env || !*path_env)
-		return (NULL);
+		return (check_path_with_slash(command));
 	paths = ft_split(path_env, ':');
 	if (!paths)
 		return (NULL);
