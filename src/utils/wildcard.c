@@ -35,42 +35,6 @@ static int	match_pattern(char *str, char *pattern)
 	return (0);
 }
 
-static void	swap_strings(char **a, char **b)
-{
-	char	*temp;
-
-	temp = *a;
-	*a = *b;
-	*b = temp;
-}
-
-void	sort_matches(char **matches, int count)
-{
-	int		i;
-	int		j;
-	int		len1;
-	int		len2;
-	int		max_len;
-
-	i = 0;
-	while (i < count - 1)
-	{
-		j = i + 1;
-		while (j < count)
-		{
-			len1 = ft_strlen(matches[i]);
-			len2 = ft_strlen(matches[j]);
-			max_len = len1;
-			if (len2 > len1)
-				max_len = len2;
-			if (ft_strncmp(matches[i], matches[j], max_len) > 0)
-				swap_strings(&matches[i], &matches[j]);
-			j++;
-		}
-		i++;
-	}
-}
-
 int	should_match_entry(char *pattern, char *entry_name)
 {
 	if (pattern[0] == '.' && entry_name[0] == '.')

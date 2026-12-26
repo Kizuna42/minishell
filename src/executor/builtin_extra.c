@@ -64,9 +64,7 @@ static int	parse_exit_status(char *str, int *code)
 
 static void	print_exit_error(char *arg)
 {
-	ft_putstr_fd("minishell: exit: ", STDERR_FILENO);
-	ft_putstr_fd(arg, STDERR_FILENO);
-	ft_putstr_fd(": numeric argument required\n", STDERR_FILENO);
+	put_error("minishell: exit: ", arg, ": numeric argument required\n");
 }
 
 int	builtin_exit(char **args, t_minishell *shell)

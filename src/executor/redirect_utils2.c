@@ -27,3 +27,14 @@ void	restore_fds(int saved_stdin, int saved_stdout)
 	close(saved_stdin);
 	close(saved_stdout);
 }
+
+int	handle_open_error(char *filename)
+{
+	char	*reason;
+
+	reason = strerror(errno);
+	if (!*filename)
+		filename = NULL;
+	print_error(filename, reason);
+	return (1);
+}

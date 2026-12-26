@@ -24,6 +24,8 @@ void	init_minishell(t_minishell *shell, char **envp)
 	shell->envp = env_to_array(shell);
 	shell->last_exit_status = 0;
 	shell->pid = getpid();
+	shell->heredoc_turn = -1;
+	shell->heredoc_later = 0;
 	shell->stdin_backup = dup(STDIN_FILENO);
 	if (shell->stdin_backup == -1)
 		shell->stdin_backup = -1;

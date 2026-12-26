@@ -63,3 +63,11 @@ int	find_last_heredoc_index(t_ast_node **redirects, int count)
 	}
 	return (-1);
 }
+
+int	has_heredoc(t_ast_node *node)
+{
+	if (!node)
+		return (0);
+	return (node->type == NODE_REDIRECT_HEREDOC
+		|| has_heredoc(node->left) || has_heredoc(node->right));
+}

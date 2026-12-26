@@ -12,82 +12,79 @@
 
 #include "../../includes/minishell.h"
 
-static void	copy_wildcard_matches(char **wildcard_matches, char **result,
-	int *result_idx)
+static void	free_expansions(char ***expansions, int count)
 {
-	int	j;
-
-	j = 0;
-	while (wildcard_matches[j])
+	while (count > 0)
 	{
-		result[*result_idx] = ft_strdup(wildcard_matches[j]);
-		(*result_idx)++;
-		j++;
+		count--;
+		free_args(expansions[count]);
 	}
+	free(expansions);
 }
 
-char	**fill_wildcard_result(char **args, char **result)
+/*
+** Expand each argument once. NULL marks an argument to keep as it is.
+*/
+static char	***expand_each_arg(char **args, int arg_count, int *total)
 {
-	char	**wildcard_matches;
-	int		i;
-	int		result_idx;
-
-	i = 0;
-	result_idx = 0;
-	while (args[i])
-	{
-		wildcard_matches = expand_wildcard(args[i]);
-		if (wildcard_matches)
-		{
-			copy_wildcard_matches(wildcard_matches, result, &result_idx);
-			free_args(wildcard_matches);
-		}
-		else
-		{
-			result[result_idx] = ft_strdup(args[i]);
-			result_idx++;
-		}
-		i++;
-	}
-	result[result_idx] = NULL;
-	return (result);
-}
-
-static int	count_wildcard_matches(char **args)
-{
-	char	**wildcard_matches;
-	int		total_count;
+	char	***expansions;
 	int		i;
 	int		j;
 
-	total_count = 0;
+	expansions = malloc(sizeof(char **) * (arg_count + 1));
+	if (!expansions)
+		return (NULL);
+	*total = 0;
 	i = 0;
-	while (args[i])
+	while (i < arg_count)
 	{
-		wildcard_matches = expand_wildcard(args[i]);
-		if (wildcard_matches)
-		{
-			j = 0;
-			while (wildcard_matches[j])
-				j++;
-			total_count += j;
-			free_args(wildcard_matches);
-		}
-		else
-			total_count++;
+		expansions[i] = expand_wildcard(args[i]);
+		j = 0;
+		while (expansions[i] && expansions[i][j])
+			j++;
+		if (!expansions[i])
+			j = 1;
+		*total += j;
 		i++;
 	}
-	return (total_count);
+	return (expansions);
+}
+
+static void	fill_wildcard_result(char **args, char ***expansions,
+	int arg_count, char **result)
+{
+	int	i;
+	int	j;
+
+	i = 0;
+	while (i < arg_count)
+	{
+		j = 0;
+		while (expansions[i] && expansions[i][j])
+			*result++ = ft_strdup(expansions[i][j++]);
+		if (!expansions[i])
+			*result++ = ft_strdup(args[i]);
+		i++;
+	}
+	*result = NULL;
 }
 
 char	**expand_with_wildcards(char **args)
 {
+	char	***expansions;
 	char	**result;
-	int		total_count;
+	int		arg_count;
+	int		total;
 
-	total_count = count_wildcard_matches(args);
-	result = malloc(sizeof(char *) * (total_count + 1));
-	if (!result)
+	arg_count = 0;
+	while (args[arg_count])
+		arg_count++;
+	expansions = expand_each_arg(args, arg_count, &total);
+	if (!expansions)
 		return (NULL);
-	return (fill_wildcard_result(args, result));
+	result = malloc(sizeof(char *) * (total + 1));
+	if (result)
+		fill_wildcard_result(args, expansions, arg_count, result);
+	free_expansions(expansions, arg_count);
+	return (result);
 }

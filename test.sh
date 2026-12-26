@@ -270,6 +270,8 @@ check "syntax: missing lhs" '( | echo a)'
 section "ワイルドカード (bonus)"
 check "glob txt"           'echo *.txt'
 check "glob log"           'echo *.log'
+check "glob order" '/usr/bin/touch b a ab B _ 10 9 aa abc zz.txt a-b a.b 1 Z
+printf "%s\n" * *.txt none* a*'
 
 # --- heredoc は対話/専用確認（自動比較対象外） -------------------------------
 section "heredoc (make test-pty)"

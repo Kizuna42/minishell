@@ -101,9 +101,7 @@ int	builtin_env(char **args, t_minishell *shell)
 
 	if (args[1])
 	{
-		ft_putstr_fd("env: ", STDERR_FILENO);
-		ft_putstr_fd(args[1], STDERR_FILENO);
-		ft_putstr_fd(": No such file or directory\n", STDERR_FILENO);
+		put_error("env: ", args[1], ": No such file or directory\n");
 		return (127);
 	}
 	current = shell->env_list;

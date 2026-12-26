@@ -16,6 +16,7 @@ int	execute_ast(t_ast_node *ast, t_minishell *shell)
 {
 	if (!ast)
 		return (0);
+	release_heredoc_turn(shell, ast);
 	if (ast->type == NODE_COMMAND)
 		return (execute_command(ast, shell));
 	else if (ast->type == NODE_PIPE)

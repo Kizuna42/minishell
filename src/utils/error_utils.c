@@ -12,6 +12,22 @@
 
 #include "../../includes/minishell.h"
 
+/*
+** Write a message at once. The stages of a pipeline share stderr, and
+** separate writes could mix two messages within a line.
+*/
+void	put_error(char *before, char *text, char *after)
+{
+	char	*start;
+	char	*message;
+
+	start = ft_strjoin(before, text);
+	message = ft_strjoin(start, after);
+	ft_putstr_fd(message, STDERR_FILENO);
+	free(start);
+	free(message);
+}
+
 int	handle_directory_error(char *command)
 {
 	print_error(command, "Is a directory");
