@@ -28,11 +28,11 @@ static int	execute_right_child(t_ast_node *node, t_minishell *shell,
 	int pipefd[2], int turn[2])
 {
 	setup_default_signal_handlers();
+	wait_heredoc_turn(turn, pipefd[1]);
 	close(pipefd[1]);
 	dup2(pipefd[0], STDIN_FILENO);
 	close(pipefd[0]);
 	cleanup_child_fds(shell);
-	wait_heredoc_turn(turn);
 	exit(execute_ast(node->right, shell));
 }
 
@@ -73,6 +73,6 @@ int	execute_pipeline(t_ast_node *node, t_minishell *shell)
 	close(pipefd[0]);
 	close(pipefd[1]);
 	close_heredoc_turn(turn);
-	release_heredoc_turn(shell);
+	release_heredoc_turn(shell, NULL);
 	return (wait_and_handle_signals(left_pid, right_pid));
 }

@@ -50,7 +50,7 @@ int	execute_redirect_list(t_ast_node **redirects, int count, t_minishell *shell)
 	heredoc_fd = -1;
 	last = find_last_heredoc_index(redirects, count);
 	result = prepare_heredocs(redirects, count, shell, &heredoc_fd);
-	release_heredoc_turn(shell);
+	release_heredoc_turn(shell, redirects[count - 1]->left);
 	while (result == 0 && count > 0)
 	{
 		count--;

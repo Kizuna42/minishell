@@ -89,6 +89,25 @@ def session(fd):
     os.write(fd, b"right\n")
     receive(fd, b"> ")
     command("B", "RIGHT\n")
+    # Pasted at once, the left stage must read every body before the right
+    # stage starts, wherever its here-documents are.
+    for left, bodies in [
+        ("(cat << A) > l", "a\nA\n"),
+        ("(cat << A | tr a z) > l", "a\nA\n"),
+        ("(cat << A ; cat << C)", "a\nA\nc\nC\n"),
+        ("(cat << A && cat << C)", "a\nA\nc\nC\n"),
+        ("(echo q ; cat << C)", "c\nC\n"),
+        ("(/bin/echo q ; (cat << A) ; cat << C)", "a\nA\nc\nC\n"),
+        ("(false && cat << C)", ""),
+    ]:
+        os.write(fd, f"{left} | cat << B > out\n{bodies}b\nB\n".encode())
+        receive(fd)
+        command("cat out", "b\n")
+        print(f"  {left}")
+    # A left stage blocked on a full pipe must not keep the right one waiting.
+    os.write(fd, b"(yes ; true << C) | cat << B > out\nb\nB\nc\nC\n")
+    receive(fd)
+    command("cat out", "b\n")
     os.write(fd, b"\x04")
     receive(fd, None)
 

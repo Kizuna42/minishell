@@ -21,6 +21,8 @@
 # include <sys/stat.h>
 # include <sys/types.h>
 # include <sys/ioctl.h>
+# include <sys/select.h>
+# include <sys/time.h>
 # include <fcntl.h>
 # include <signal.h>
 # include <errno.h>
@@ -98,6 +100,7 @@ typedef struct s_minishell
 	int			stdin_backup;
 	int			stdout_backup;
 	int			heredoc_turn;
+	int			heredoc_later;
 	pid_t		pid;
 }	t_minishell;
 
@@ -217,8 +220,8 @@ int				has_heredoc(t_ast_node *node);
 void			open_heredoc_turn(t_ast_node *right, int turn[2]);
 void			close_heredoc_turn(int turn[2]);
 void			hold_heredoc_turn(int turn[2], t_minishell *shell);
-void			wait_heredoc_turn(int turn[2]);
-void			release_heredoc_turn(t_minishell *shell);
+void			wait_heredoc_turn(int turn[2], int output);
+void			release_heredoc_turn(t_minishell *shell, t_ast_node *next);
 void			print_error(char *cmd, char *msg);
 void			put_error(char *before, char *text, char *after);
 void			perror_exit(char *msg);

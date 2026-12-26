@@ -24,6 +24,7 @@ void	cleanup_child_fds(t_minishell *shell)
 		close(shell->stdout_backup);
 		shell->stdout_backup = -1;
 	}
+	shell->heredoc_later = 0;
 }
 
 int	handle_subshell_signals(pid_t pid)
@@ -54,7 +55,7 @@ int	execute_subshell(t_ast_node *node, t_minishell *shell)
 		cleanup_child_fds(shell);
 		exit(execute_ast(node->left, shell));
 	}
-	release_heredoc_turn(shell);
+	release_heredoc_turn(shell, NULL);
 	if (pid > 0)
 		return (handle_subshell_signals(pid));
 	return (1);

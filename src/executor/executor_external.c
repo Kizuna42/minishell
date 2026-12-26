@@ -46,6 +46,7 @@ static void	execute_child_process(char *path, char **args, char **envp,
 {
 	setup_default_signal_handlers();
 	cleanup_child_fds(shell);
+	release_heredoc_turn(shell, NULL);
 	execve(path, args, envp);
 	if (errno == ENOEXEC)
 	{
