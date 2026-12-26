@@ -120,7 +120,7 @@ norminette src includes libft
 ```
 
 - `make test` checks stdout, including trailing newlines, and exit status
-  across 91 cases. It runs each case in a fresh directory for each shell. Seven checks
+  across 92 cases. It runs each case in a fresh directory for each shell. Seven checks
   use fixed expectations, mostly for differences between Bash versions. It also
   checks that `ft_split` returns `NULL` cleanly when an allocation fails.
 - `make test-pty` requires Python 3 on Unix. It drives the actual prompt

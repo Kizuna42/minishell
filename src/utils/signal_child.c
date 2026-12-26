@@ -42,13 +42,18 @@ void	setup_child_signal_handlers(void)
 	sigaction(SIGQUIT, &sa_quit, NULL);
 }
 
+/*
+** Write the terminal settings only when they differ, so that a late write
+** cannot undo Readline's settings in the other stage of a pipeline.
+*/
 void	setup_default_signal_handlers(void)
 {
 	struct termios	term;
 
 	signal(SIGINT, SIG_DFL);
 	signal(SIGQUIT, SIG_DFL);
-	if (isatty(STDIN_FILENO) && tcgetattr(STDIN_FILENO, &term) == 0)
+	if (isatty(STDIN_FILENO) && tcgetattr(STDIN_FILENO, &term) == 0
+		&& (term.c_cc[VQUIT] != '\x1C' || !(term.c_lflag & ISIG)))
 	{
 		term.c_cc[VQUIT] = '\x1C';
 		term.c_lflag |= ISIG;

@@ -71,6 +71,7 @@ int	execute_command(t_ast_node *node, t_minishell *shell)
 {
 	char	**expanded_args;
 
+	release_heredoc_turn(shell);
 	if (!node)
 		return (0);
 	if (!node->args || !node->args[0])

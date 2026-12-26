@@ -80,6 +80,15 @@ def session(fd):
         os.write(fd, line + b"\n")
         receive(fd, b"> ")
     command("B", "second\n")
+    # The stages take turns at the terminal, left first. The left stage's
+    # prompt goes into the pipe, so only the right one is visible.
+    for line in (b"true << A | tr a-z A-Z << B", b"left", b"A"):
+        os.write(fd, line + b"\n")
+        time.sleep(0.1)
+    receive(fd, b"> ")
+    os.write(fd, b"right\n")
+    receive(fd, b"> ")
+    command("B", "RIGHT\n")
     os.write(fd, b"\x04")
     receive(fd, None)
 

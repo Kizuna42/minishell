@@ -31,12 +31,8 @@ static void	parse_export_arg(char *arg, char **key, char **value)
 
 static int	handle_invalid_option(char *arg, char *key, char *value)
 {
-	ft_putstr_fd("minishell: export: ", STDERR_FILENO);
-	ft_putstr_fd(arg, STDERR_FILENO);
-	ft_putstr_fd(": invalid option\n", STDERR_FILENO);
-	ft_putstr_fd("export: usage: export [-nf] [name[=value] ...]",
-		STDERR_FILENO);
-	ft_putstr_fd(" or export -p\n", STDERR_FILENO);
+	put_error("minishell: export: ", arg, ": invalid option\n"
+		"export: usage: export [-nf] [name[=value] ...] or export -p\n");
 	free(key);
 	if (value)
 		free(value);
@@ -45,9 +41,7 @@ static int	handle_invalid_option(char *arg, char *key, char *value)
 
 static int	handle_invalid_identifier(char *arg, char *key, char *value)
 {
-	ft_putstr_fd("minishell: export: `", STDERR_FILENO);
-	ft_putstr_fd(arg, STDERR_FILENO);
-	ft_putstr_fd("': not a valid identifier\n", STDERR_FILENO);
+	put_error("minishell: export: `", arg, "': not a valid identifier\n");
 	free(key);
 	if (value)
 		free(value);

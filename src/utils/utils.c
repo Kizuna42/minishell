@@ -37,14 +37,19 @@ int	is_valid_identifier(char *str)
 
 void	print_error(char *cmd, char *msg)
 {
-	ft_putstr_fd("minishell: ", STDERR_FILENO);
-	if (cmd)
+	char	*name;
+	char	*prefix;
+
+	if (!cmd)
 	{
-		ft_putstr_fd(cmd, STDERR_FILENO);
-		ft_putstr_fd(": ", STDERR_FILENO);
+		put_error("minishell: ", msg, "\n");
+		return ;
 	}
-	ft_putstr_fd(msg, STDERR_FILENO);
-	ft_putstr_fd("\n", STDERR_FILENO);
+	name = ft_strjoin("minishell: ", cmd);
+	prefix = ft_strjoin(name, ": ");
+	put_error(prefix, msg, "\n");
+	free(name);
+	free(prefix);
 }
 
 void	perror_exit(char *msg)

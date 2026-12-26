@@ -97,6 +97,7 @@ typedef struct s_minishell
 	int			last_exit_status;
 	int			stdin_backup;
 	int			stdout_backup;
+	int			heredoc_turn;
 	pid_t		pid;
 }	t_minishell;
 
@@ -167,7 +168,6 @@ void			free_args(char **args);
 char			**remove_empty_args(char **args);
 char			**expand_wildcard(char *pattern);
 char			**expand_with_wildcards(char **args);
-char			**fill_wildcard_result(char **args, char **result);
 char			**split_args(char *input);
 void			handle_signals(void);
 void			setup_signal_handlers(void);
@@ -198,6 +198,7 @@ int				should_free_var_value(char *var_name);
 int				should_skip_variable(char *result, int i);
 int				handle_input_redirect(char *filename);
 int				handle_output_redirect(char *filename, int append);
+int				handle_open_error(char *filename);
 int				handle_heredoc(char *delimiter, t_minishell *shell);
 int				execute_redirect_list(t_ast_node **redirects, int count,
 					t_minishell *shell);
@@ -212,7 +213,14 @@ int				process_single_heredoc(char *delimiter, t_minishell *shell,
 					int *final_fd);
 int				read_and_discard_heredoc(char *delimiter, t_minishell *shell);
 int				find_last_heredoc_index(t_ast_node **redirects, int count);
+int				has_heredoc(t_ast_node *node);
+void			open_heredoc_turn(t_ast_node *right, int turn[2]);
+void			close_heredoc_turn(int turn[2]);
+void			hold_heredoc_turn(int turn[2], t_minishell *shell);
+void			wait_heredoc_turn(int turn[2]);
+void			release_heredoc_turn(t_minishell *shell);
 void			print_error(char *cmd, char *msg);
+void			put_error(char *before, char *text, char *after);
 void			perror_exit(char *msg);
 int				handle_directory_error(char *command);
 int				handle_permission_error(char *command);

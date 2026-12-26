@@ -13,24 +13,26 @@
 #include "../../includes/minishell.h"
 
 static int	execute_left_child(t_ast_node *node, t_minishell *shell,
-	int pipefd[2])
+	int pipefd[2], int turn[2])
 {
 	setup_default_signal_handlers();
 	close(pipefd[0]);
 	dup2(pipefd[1], STDOUT_FILENO);
 	close(pipefd[1]);
 	cleanup_child_fds(shell);
+	hold_heredoc_turn(turn, shell);
 	exit(execute_ast(node->left, shell));
 }
 
 static int	execute_right_child(t_ast_node *node, t_minishell *shell,
-	int pipefd[2])
+	int pipefd[2], int turn[2])
 {
 	setup_default_signal_handlers();
 	close(pipefd[1]);
 	dup2(pipefd[0], STDIN_FILENO);
 	close(pipefd[0]);
 	cleanup_child_fds(shell);
+	wait_heredoc_turn(turn);
 	exit(execute_ast(node->right, shell));
 }
 
@@ -55,19 +57,22 @@ static int	wait_and_handle_signals(pid_t left_pid, pid_t right_pid)
 int	execute_pipeline(t_ast_node *node, t_minishell *shell)
 {
 	int		pipefd[2];
+	int		turn[2];
 	pid_t	left_pid;
 	pid_t	right_pid;
 
 	if (pipe(pipefd) == -1)
 		return (1);
+	open_heredoc_turn(node->right, turn);
 	left_pid = fork();
 	if (left_pid == 0)
-		execute_left_child(node, shell, pipefd);
-	usleep(10000);
+		execute_left_child(node, shell, pipefd, turn);
 	right_pid = fork();
 	if (right_pid == 0)
-		execute_right_child(node, shell, pipefd);
+		execute_right_child(node, shell, pipefd, turn);
 	close(pipefd[0]);
 	close(pipefd[1]);
+	close_heredoc_turn(turn);
+	release_heredoc_turn(shell);
 	return (wait_and_handle_signals(left_pid, right_pid));
 }

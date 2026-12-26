@@ -14,18 +14,14 @@
 
 static int	handle_unset_option_error(char *arg)
 {
-	ft_putstr_fd("minishell: unset: ", STDERR_FILENO);
-	ft_putstr_fd(arg, STDERR_FILENO);
-	ft_putstr_fd(": invalid option\n", STDERR_FILENO);
-	ft_putstr_fd("unset: usage: unset [-fv] [name ...]\n", STDERR_FILENO);
+	put_error("minishell: unset: ", arg, ": invalid option\n"
+		"unset: usage: unset [-fv] [name ...]\n");
 	return (2);
 }
 
 static int	handle_unset_identifier_error(char *arg)
 {
-	ft_putstr_fd("minishell: unset: `", STDERR_FILENO);
-	ft_putstr_fd(arg, STDERR_FILENO);
-	ft_putstr_fd("': not a valid identifier\n", STDERR_FILENO);
+	put_error("minishell: unset: `", arg, "': not a valid identifier\n");
 	return (1);
 }
 

@@ -54,7 +54,8 @@ int	execute_subshell(t_ast_node *node, t_minishell *shell)
 		cleanup_child_fds(shell);
 		exit(execute_ast(node->left, shell));
 	}
-	else if (pid > 0)
+	release_heredoc_turn(shell);
+	if (pid > 0)
 		return (handle_subshell_signals(pid));
 	return (1);
 }

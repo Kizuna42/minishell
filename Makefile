@@ -68,6 +68,7 @@ SRCS = $(SRCDIR)/main.c \
 		$(SRCDIR)/executor/heredoc_process.c \
 		$(SRCDIR)/executor/heredoc_input.c \
 		$(SRCDIR)/executor/heredoc_multi_utils.c \
+		$(SRCDIR)/executor/heredoc_turn.c \
 		$(SRCDIR)/executor/pipes.c \
 		$(SRCDIR)/executor/subshell.c \
 		$(SRCDIR)/utils/utils.c \
@@ -95,6 +96,7 @@ SRCS = $(SRCDIR)/main.c \
 		$(SRCDIR)/utils/wildcard.c \
 		$(SRCDIR)/utils/wildcard_expand.c \
 		$(SRCDIR)/utils/wildcard_utils.c \
+		$(SRCDIR)/utils/wildcard_sort.c \
 		$(SRCDIR)/utils/env_utils2.c \
 		$(SRCDIR)/parser/parser_command.c
 
